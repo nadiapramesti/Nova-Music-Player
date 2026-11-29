@@ -61,6 +61,8 @@ class SongRow extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
+                    // Baris tingginya tetap: judul + artis ditaruh pas di tengah.
+                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(

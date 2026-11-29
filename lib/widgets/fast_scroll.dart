@@ -241,11 +241,13 @@ class PinnedBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    // shrinkOffset > 0 = bilah lagi nempel & ada daftar yang lewat di bawahnya.
+    final stuck = shrinkOffset > 0 || overlapsContent;
     return AnimatedContainer(
       duration: Motion.fast,
       decoration: BoxDecoration(
-        color: overlapsContent ? Nv.bg.withAlpha(245) : Nv.bg.withAlpha(0),
-        border: Border(bottom: BorderSide(color: overlapsContent ? Nv.rule : Nv.rule.withAlpha(0))),
+        color: stuck ? Nv.bg : Nv.bg.withAlpha(0),
+        border: Border(bottom: BorderSide(color: stuck ? Nv.rule : Nv.rule.withAlpha(0))),
       ),
       child: child,
     );
