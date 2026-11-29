@@ -209,7 +209,11 @@ class CastService extends ChangeNotifier {
   }
 
   void _hook(CastClient client) {
-    void onSong() => _loadCurrent();
+    // Ganti lagu → lagu baru di TV selalu mulai dari 0:00. Posisi pemutar HP
+    // di detik ini masih posisi lagu LAMA (belum sempat ke-reset), jadi jangan
+    // dipakai. Kalau ternyata HP mulai dari detik lain, penyelaras di bawah
+    // yang benerin beberapa detik kemudian.
+    void onSong() => _loadCurrent(fromStart: true);
     _audio.current.addListener(onSong);
     _undo.add(() => _audio.current.removeListener(onSong));
 
@@ -228,7 +232,7 @@ class CastService extends ChangeNotifier {
         client.seek(_audio.player.position);
       } else if (d.reason == PositionDiscontinuityReason.autoAdvance) {
         _loadedId = null;
-        _loadCurrent();
+        _loadCurrent(fromStart: true);
       }
     }));
 
@@ -314,7 +318,7 @@ class CastService extends ChangeNotifier {
     if (p.loopMode == LoopMode.one) {
       _loadedId = null;
       await p.seek(Duration.zero);
-      await _loadCurrent();
+      await _loadCurrent(fromStart: true);
     } else if (p.hasNext) {
       await p.seekToNext(); // lagu ganti → otomatis dikirim ke TV
     } else {
@@ -342,7 +346,9 @@ class CastService extends ChangeNotifier {
     return out;
   }
 
-  Future<void> _loadCurrent() async {
+  /// [fromStart] = lagu baru (mulai 0:00). Tanpa itu (baru nyambung ke TV)
+  /// TV lanjut dari detik yang lagi diputar di HP.
+  Future<void> _loadCurrent({bool fromStart = false}) async {
     final client = _client, server = _server;
     final song = _audio.current.value;
     if (client == null || server == null || song == null || song.id == _loadedId) return;
@@ -357,7 +363,7 @@ class CastService extends ChangeNotifier {
         artist: song.artist,
         album: song.album,
         coverUrl: server.coverUrl(song.id),
-        start: _audio.player.position,
+        start: fromStart ? Duration.zero : _audio.player.position,
         autoplay: _audio.player.playing,
         customData: await _extra(song),
       );
