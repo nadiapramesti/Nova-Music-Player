@@ -118,7 +118,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final sorted = _sorted(songs);
     final mq = MediaQuery.of(context);
     final from = 'Daftar putar · ${_labels[_sort]}';
-    const barH = 64.0;
 
     return Stack(
       children: [
@@ -132,9 +131,8 @@ class _HomeScreenState extends State<HomeScreen> {
             itemCount: sorted.length,
             itemExtent: kSongRowExtent,
             listKey: _listKey,
-            pinnedExtent: barH,
-            labelAt: (i) => _labelFor(sorted[i]),
-            padding: EdgeInsets.only(top: barH + 10, bottom: mq.padding.bottom + 130),
+                        labelAt: (i) => _labelFor(sorted[i]),
+            padding: EdgeInsets.only(top: 10, bottom: mq.padding.bottom + 130),
             child: RefreshIndicator(
               onRefresh: () => library.load(ask: false),
               color: Nv.accent,
@@ -177,14 +175,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   SliverToBoxAdapter(child: _ResumeCard(songs: songs)),
                   SliverToBoxAdapter(child: SectionHeader('Daftar putar', trailing: '${songs.length}')),
-                  // Urutan + acak nempel di atas: ganti urutan gak perlu gulir balik ke atas.
-                  SliverPersistentHeader(
-                    pinned: true,
-                    delegate: PinnedBarDelegate(
-                      height: barH,
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 54,
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                         child: Row(
                           children: [
                             for (final m in SortMode.values) ...[

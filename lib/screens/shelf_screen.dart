@@ -86,7 +86,6 @@ class _ShelfScreenState extends State<ShelfScreen> {
 
   /// Tinggi tetap satu punggung kaset (62) + jarak (8).
   static const _spineExtent = 70.0;
-  static const _barH = 64.0;
 
   @override
   Widget build(BuildContext context) {
@@ -126,10 +125,9 @@ class _ShelfScreenState extends State<ShelfScreen> {
                 itemCount: _tab == ShelfTab.playlist ? 0 : count,
                 itemExtent: _spineExtent,
                 listKey: _listKey,
-                pinnedExtent: _barH,
-                labelAt: isFav ? (i) => letterOf(favs[i].title) : (i) => letterOf(groups[i].key),
+                                labelAt: isFav ? (i) => letterOf(favs[i].title) : (i) => letterOf(groups[i].key),
                 minItems: 25,
-                padding: EdgeInsets.only(top: _barH + 10, bottom: mq.padding.bottom + 130),
+                padding: EdgeInsets.only(top: 10, bottom: mq.padding.bottom + 130),
                 child: CustomScrollView(
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   slivers: [
@@ -149,13 +147,12 @@ class _ShelfScreenState extends State<ShelfScreen> {
                       ),
                     ),
                     const SliverToBoxAdapter(child: SizedBox(height: 6)),
-                    SliverPersistentHeader(
-                      pinned: true,
-                      delegate: PinnedBarDelegate(
-                        height: _barH,
-                        child: SingleChildScrollView(
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                      height: 54,
+                      child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                           child: Row(
                             children: [
                               for (final t in ShelfTab.values) ...[

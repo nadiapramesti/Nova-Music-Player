@@ -225,52 +225,6 @@ class _Bubble extends StatelessWidget {
   }
 }
 
-/// Bilah yang nempel di atas daftar (urutan / tab). Bening waktu diam,
-/// jadi padat begitu ada isi daftar yang lewat di bawahnya.
-class PinnedBarDelegate extends SliverPersistentHeaderDelegate {
-  PinnedBarDelegate({required this.child, this.height = 54});
-
-  final Widget child;
-  final double height;
-
-  @override
-  double get minExtent => height;
-
-  @override
-  double get maxExtent => height;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    // shrinkOffset > 0 = bilah lagi nempel & ada daftar yang lewat di bawahnya.
-    final stuck = shrinkOffset > 0 || overlapsContent;
-    // Pas nempel: tombol masuk ke kapsul kaca melayang (senada sama dek bawah),
-    // bukan pita gelap selebar layar. Pas diam: bening, nyatu sama halaman.
-    return AnimatedSwitcher(
-      duration: Motion.fast,
-      child: stuck
-          ? Padding(
-              key: const ValueKey(true),
-              padding: const EdgeInsets.fromLTRB(10, 3, 10, 3),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(28),
-                  boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 24, offset: Offset(0, 8))],
-                ),
-                child: Glass(strong: true, radius: 28, child: Center(child: child)),
-              ),
-            )
-          : Padding(
-              key: const ValueKey(false),
-              padding: const EdgeInsets.fromLTRB(10, 3, 10, 3),
-              child: Center(child: child),
-            ),
-    );
-  }
-
-  @override
-  bool shouldRebuild(PinnedBarDelegate old) => true;
-}
-
 /// Penanda gelembung: huruf awal judul (A–Z), angka & simbol jadi "#".
 String letterOf(String s) {
   final t = s.trim().replaceFirst(RegExp(r'^[^\p{L}\p{N}]+', unicode: true), '');
