@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -32,11 +33,23 @@ class DesktopWindow extends ChangeNotifier with WindowListener {
   Offset? _anchor;
   Timer? _idle;
 
-  static const _sizes = {
-    IslandStage.handle: Size(170, 24),
+  /// Ukuran jendela pulau: TETAP, seukuran bentuk terbesar. Ganti mode cuma
+  /// ngubah bentuk di dalamnya (dianimasiin Flutter), jendelanya gak diubah,
+  /// jadi gak ada lagi frame lama yang sempat kegambar miring/geser.
+  static const _window = Size(420, 232);
+
+  /// Bentuk pulau yang keliatan, per mode.
+  static const shapes = {
+    IslandStage.handle: Size(150, 10),
     IslandStage.pill: Size(360, 60),
     IslandStage.card: Size(400, 214),
   };
+
+  Rect? _winBounds;
+  Timer? _poll;
+  bool _polling = false;
+  bool _ignoring = false;
+  bool _inside = false;
 
   Future<void> setup() async {
     await windowManager.ensureInitialized();
@@ -101,14 +114,20 @@ class DesktopWindow extends ChangeNotifier with WindowListener {
     await windowManager.setBackgroundColor(Colors.transparent);
     await windowManager.setAlwaysOnTop(true);
     await windowManager.setSkipTaskbar(true);
-    await _applyStage();
+    await _place();
     await windowManager.setOpacity(1);
+    _startPoll();
     _restartIdle();
   }
 
   Future<void> exitIsland() async {
     if (!island) return;
     _idle?.cancel();
+    _stopPoll();
+    if (_ignoring) {
+      _ignoring = false;
+      await windowManager.setIgnoreMouseEvents(false);
+    }
     await windowManager.setOpacity(0);
     island = false;
     notifyListeners();
@@ -132,16 +151,65 @@ class DesktopWindow extends ChangeNotifier with WindowListener {
   Future<void> setStage(IslandStage s) async {
     if (!island || stage == s) return;
     stage = s;
-    notifyListeners();
-    await _applyStage();
+    notifyListeners(); // bentuknya berubah di Flutter, jendela diem
   }
 
-  Future<void> _applyStage() async {
-    final size = _sizes[stage]!;
+  /// Taruh jendela pulau (sekali, pas masuk mode pulau).
+  Future<void> _place() async {
     final anchor = _anchor ?? await _defaultAnchor();
-    // Ukuran + posisi diset bareng (dulu satu-satu: jendela sempat melebar ke
-    // kanan dulu baru geser ke tengah, jadi keliatan kayak muncul dari samping).
-    await windowManager.setBounds(Rect.fromLTWH(anchor.dx - size.width / 2, anchor.dy, size.width, size.height));
+    final r = Rect.fromLTWH(anchor.dx - _window.width / 2, anchor.dy, _window.width, _window.height);
+    await windowManager.setBounds(r);
+    _winBounds = r;
+  }
+
+  // Area bening di sekitar pulau harus tembus klik (app di belakangnya tetap
+  // bisa diklik). Jendelanya dibikin "abaikan mouse", dan posisi kursor dicek
+  // berkala: begitu masuk ke bentuk pulau, mouse diaktifin lagi.
+  void _startPoll() {
+    _poll?.cancel();
+    _poll = Timer.periodic(const Duration(milliseconds: 60), (_) => _tick());
+  }
+
+  void _stopPoll() {
+    _poll?.cancel();
+    _poll = null;
+    _inside = false;
+  }
+
+  Rect? _hitRect() {
+    final b = _winBounds;
+    if (b == null) return null;
+    // Garis kecil susah dikenai: area pancingnya dibikin lebih lebar.
+    final s = stage == IslandStage.handle ? const Size(190, 30) : shapes[stage]!;
+    return Rect.fromLTWH(b.left + (b.width - s.width) / 2, b.top, s.width, s.height).inflate(4);
+  }
+
+  Future<void> _tick() async {
+    if (_polling || !island) return;
+    final hit = _hitRect();
+    if (hit == null) return;
+    _polling = true;
+    try {
+      final c = await screenRetriever.getCursorScreenPoint();
+      final inside = hit.contains(c);
+      if (inside == _ignoring) {
+        _ignoring = !inside;
+        await windowManager.setIgnoreMouseEvents(_ignoring);
+      }
+      if (inside != _inside) {
+        _inside = inside;
+        hover(inside);
+      }
+    } catch (_) {
+      // Gagal baca kursor: biarin jendela tetap bisa diklik (aman).
+    } finally {
+      _polling = false;
+    }
+  }
+
+  @override
+  void onWindowMoved() {
+    if (island) rememberPosition();
   }
 
   Future<Offset> _defaultAnchor() async {
@@ -154,6 +222,7 @@ class DesktopWindow extends ChangeNotifier with WindowListener {
   /// Habis digeser: simpan titik tengah-atasnya.
   Future<void> rememberPosition() async {
     final b = await windowManager.getBounds();
+    _winBounds = b;
     _anchor = Offset(b.left + b.width / 2, b.top);
     final p = await SharedPreferences.getInstance();
     await p.setDouble('deskIslandX', _anchor!.dx);
@@ -308,32 +377,15 @@ class _IslandView extends StatelessWidget {
   Widget _island(DesktopWindow w) {
     return Material(
       type: MaterialType.transparency,
-      child: MouseRegion(
-        onEnter: (_) => w.hover(true),
-        onExit: (_) => w.hover(false),
+      child: Align(
+        alignment: Alignment.topCenter,
         child: GestureDetector(
           // Geser ke mana aja (tahan & seret), posisinya diingat.
           onPanStart: (_) => windowManager.startDragging(),
-          onPanEnd: (_) => w.rememberPosition(),
           child: ValueListenableBuilder<Song?>(
             valueListenable: audio.current,
-            builder: (context, song, _) => AnimatedSwitcher(
-              duration: Motion.base,
-              switchInCurve: Motion.enter,
-              switchOutCurve: Motion.exit,
-              // Kayak notch: tumbuh dari tengah-atas ke bawah, bukan geser dari samping.
-              transitionBuilder: (child, a) => FadeTransition(
-                opacity: a,
-                child: ScaleTransition(
-                  alignment: Alignment.topCenter,
-                  scale: Tween(begin: 0.86, end: 1.0).animate(a),
-                  child: child,
-                ),
-              ),
-              layoutBuilder: (current, previous) => Stack(
-                alignment: Alignment.topCenter,
-                children: [...previous, if (current != null) current],
-              ),
+            builder: (context, song, _) => _Morph(
+              stage: w.stage,
               child: switch (w.stage) {
                 IslandStage.handle => _Handle(key: const ValueKey('h'), onTap: () => w.setStage(IslandStage.pill)),
                 IslandStage.pill => _Pill(key: const ValueKey('p'), song: song, onTap: () => w.setStage(IslandStage.card)),
@@ -347,22 +399,55 @@ class _IslandView extends StatelessWidget {
   }
 }
 
-class _Glassy extends StatelessWidget {
-  const _Glassy({required this.child, this.radius = 30, this.padding = EdgeInsets.zero});
+/// Satu bentuk pulau yang melar/menciut dari tengah-atas (kayak Dynamic Island),
+/// isinya ganti pakai pudar. Isi tiap mode diukur di ukuran akhirnya, jadi
+/// teks gak ikut ketarik-tarik selama bentuknya berubah.
+class _Morph extends StatelessWidget {
+  const _Morph({required this.stage, required this.child});
+  final IslandStage stage;
   final Widget child;
-  final double radius;
-  final EdgeInsets padding;
+
+  /// Sedikit memantul di akhir, biar kerasa "hidup".
+  static const _spring = Cubic(0.25, 1.15, 0.45, 1.0);
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
+    final size = DesktopWindow.shapes[stage]!;
+    final handle = stage == IslandStage.handle;
+    return AnimatedContainer(
+      duration: Motion.slow,
+      curve: _spring,
+      width: size.width,
+      height: size.height,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Nv.bg.withAlpha(242),
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: Nv.line),
+        color: Nv.bg.withAlpha(handle ? 235 : 242),
+        borderRadius: BorderRadius.circular(switch (stage) {
+          IslandStage.handle => 6,
+          IslandStage.pill => 30,
+          IslandStage.card => 28,
+        }),
+        border: Border.all(color: handle ? Nv.accent.withAlpha(150) : Nv.line),
       ),
-      child: child,
+      child: AnimatedSwitcher(
+        duration: Motion.fast,
+        switchInCurve: Motion.enter,
+        switchOutCurve: Motion.exit,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          clipBehavior: Clip.hardEdge,
+          children: [...previous, if (current != null) current],
+        ),
+        child: OverflowBox(
+          key: ValueKey(stage),
+          alignment: Alignment.topCenter,
+          minWidth: size.width,
+          maxWidth: size.width,
+          minHeight: size.height,
+          maxHeight: size.height,
+          child: child,
+        ),
+      ),
     );
   }
 }
@@ -373,20 +458,7 @@ class _Handle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 150,
-          height: 10,
-          decoration: BoxDecoration(
-            color: Nv.bg.withAlpha(235),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: Nv.accent.withAlpha(150)),
-          ),
-        ),
-      ),
-    );
+    return GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: const SizedBox.expand());
   }
 }
 
@@ -400,7 +472,7 @@ class _Pill extends StatelessWidget {
     final s = song;
     return GestureDetector(
       onTap: onTap,
-      child: _Glassy(
+      child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
         child: Row(
           children: [
@@ -432,8 +504,7 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = song;
-    return _Glassy(
-      radius: 28,
+    return Padding(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
