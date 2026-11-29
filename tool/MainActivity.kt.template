@@ -433,6 +433,7 @@ object NovaCast {
     private val queue = ArrayDeque<android.net.nsd.NsdServiceInfo>()
     private var resolving = false
     private var lock: android.net.wifi.WifiManager.WifiLock? = null
+    private var cpu: android.os.PowerManager.WakeLock? = null
 
     fun start(ctx: Context) {
         stop()
@@ -520,9 +521,21 @@ object NovaCast {
                 setReferenceCounted(false)
                 acquire()
             }
+            // HP kayak Xiaomi/HyperOS suka "membekukan" app di belakang. Kalau beku,
+            // Nova gak bisa jawab ping dari TV → TV mutusin sambungan. Selama cast,
+            // CPU ditahan tetap bangun (layar boleh mati).
+            if (cpu?.isHeld != true) {
+                val pm = ctx.applicationContext.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                cpu = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "nova:cast").apply {
+                    setReferenceCounted(false)
+                    acquire(6 * 60 * 60 * 1000L)
+                }
+            }
         } else {
             try { lock?.release() } catch (e: Exception) {}
             lock = null
+            try { if (cpu?.isHeld == true) cpu?.release() } catch (e: Exception) {}
+            cpu = null
         }
     }
 }

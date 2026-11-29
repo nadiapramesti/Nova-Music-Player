@@ -118,7 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final sorted = _sorted(songs);
     final mq = MediaQuery.of(context);
     final from = 'Daftar putar · ${_labels[_sort]}';
-    const barH = 54.0;
+    const barH = 64.0;
 
     return Stack(
       children: [
@@ -184,7 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       height: barH,
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         child: Row(
                           children: [
                             for (final m in SortMode.values) ...[

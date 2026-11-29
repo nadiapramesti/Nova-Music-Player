@@ -86,7 +86,7 @@ class _ShelfScreenState extends State<ShelfScreen> {
 
   /// Tinggi tetap satu punggung kaset (62) + jarak (8).
   static const _spineExtent = 70.0;
-  static const _barH = 54.0;
+  static const _barH = 64.0;
 
   @override
   Widget build(BuildContext context) {
@@ -155,7 +155,7 @@ class _ShelfScreenState extends State<ShelfScreen> {
                         height: _barH,
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           child: Row(
                             children: [
                               for (final t in ShelfTab.values) ...[

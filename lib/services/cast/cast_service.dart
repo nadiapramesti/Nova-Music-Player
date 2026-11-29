@@ -152,25 +152,68 @@ class CastService extends ChangeNotifier {
       _server = server;
       final client = CastClient(d.host, d.port);
       await client.connect();
-      _client = client;
       if (isAndroid) unawaited(_ch.invokeMethod('wifiLock', true));
       if (isAndroid) unawaited(_ch.invokeMethod('volumeKeys', true));
-      client.onVolume = (v) {
-        tvVolume = v;
-        notifyListeners();
-      };
       _remember(d);
       _audio.setCastMute(true);
-      _hook(client);
-      state = CastState.casting;
-      notifyListeners();
-      await _loadCurrent();
+      await _attach(client);
     } catch (e) {
       error = e is CastException
           ? e.message
           : 'Gak bisa nyambung ke ${d.name}. Pastiin HP & TV di WiFi yang sama.';
       await _teardown();
     }
+  }
+
+  Future<void> _attach(CastClient client) async {
+    _client = client;
+    client.onVolume = (v) {
+      tvVolume = v;
+      notifyListeners();
+    };
+    _hook(client);
+    state = CastState.casting;
+    notifyListeners();
+    await _loadCurrent(); // lanjut dari detik yang lagi jalan di HP
+  }
+
+  /// Sambungan putus sendiri (HP sempat "dibekukan" sistem, WiFi kedip):
+  /// coba nyambung lagi beberapa kali. Selama itu HP tetap senyap & lagunya
+  /// tetap jalan, jadi begitu nyambung TV lanjut dari detik yang sama.
+  Future<void> _recover(CastDevice d) async {
+    for (final s in _subs) {
+      await s.cancel();
+    }
+    _subs.clear();
+    for (final u in _undo) {
+      u();
+    }
+    _undo.clear();
+    _drift?.cancel();
+    _drift = null;
+    _client = null;
+    _loadedId = null;
+    _tv = null;
+    state = CastState.connecting;
+    notifyListeners();
+    for (var i = 0; i < 8; i++) {
+      await Future<void>.delayed(Duration(seconds: i == 0 ? 1 : 3));
+      // Udah diputus manual / pindah TV lain selama nunggu → berhenti.
+      if (device?.id != d.id || state != CastState.connecting || _server == null) return;
+      try {
+        final c = CastClient(d.host, d.port);
+        await c.connect();
+        if (device?.id != d.id || state != CastState.connecting) {
+          await c.stop();
+          return;
+        }
+        await _attach(c);
+        return;
+      } catch (_) {}
+    }
+    error = 'Sambungan ke ${d.name} putus dan gak bisa nyambung lagi. Lanjut muter di HP.';
+    _forget();
+    await _teardown();
   }
 
   /// Balik muter di HP, dari posisi yang sama.
@@ -269,10 +312,12 @@ class CastService extends ChangeNotifier {
     });
 
     client.closed.then((_) {
-      if (_client == client) {
-        error = 'Sambungan ke ${device?.name ?? 'TV'} putus. Lanjut muter di HP.';
-        _forget();
+      if (_client != client) return;
+      final d = device;
+      if (d == null) {
         _teardown();
+      } else {
+        _recover(d);
       }
     });
   }

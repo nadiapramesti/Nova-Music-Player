@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -244,22 +243,27 @@ class PinnedBarDelegate extends SliverPersistentHeaderDelegate {
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
     // shrinkOffset > 0 = bilah lagi nempel & ada daftar yang lewat di bawahnya.
     final stuck = shrinkOffset > 0 || overlapsContent;
-    // Kaca buram, bukan pita hitam: daftar yang lewat di bawahnya jadi blur,
-    // cahaya latar tetap tembus. Blur cuma dipasang selama nempel.
-    final bar = AnimatedContainer(
+    // Pas nempel: tombol masuk ke kapsul kaca melayang (senada sama dek bawah),
+    // bukan pita gelap selebar layar. Pas diam: bening, nyatu sama halaman.
+    return AnimatedSwitcher(
       duration: Motion.fast,
-      decoration: BoxDecoration(
-        color: stuck ? Nv.bg.withAlpha(150) : Nv.bg.withAlpha(0),
-        border: Border(bottom: BorderSide(color: stuck ? Nv.glassLine : Nv.glassLine.withAlpha(0))),
-      ),
-      child: child,
-    );
-    if (!stuck) return bar;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-        child: bar,
-      ),
+      child: stuck
+          ? Padding(
+              key: const ValueKey(true),
+              padding: const EdgeInsets.fromLTRB(10, 3, 10, 3),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 24, offset: Offset(0, 8))],
+                ),
+                child: Glass(strong: true, radius: 28, child: Center(child: child)),
+              ),
+            )
+          : Padding(
+              key: const ValueKey(false),
+              padding: const EdgeInsets.fromLTRB(10, 3, 10, 3),
+              child: Center(child: child),
+            ),
     );
   }
 
