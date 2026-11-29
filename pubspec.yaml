@@ -1,7 +1,7 @@
 name: nova
 description: Nova — pemutar musik lokal. Offline, tanpa iklan, tanpa akun.
 publish_to: 'none'
-version: 1.6.9+22
+version: 1.7.0+23
 
 environment:
   sdk: ^3.5.0

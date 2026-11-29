@@ -96,8 +96,24 @@ void _write(String path, String content) {
   f.writeAsStringSync(content);
 }
 
+// Ikon kecil notifikasi pemutar (status bar): bintang Nova putih polos.
+const _statIcon = '''<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M12,1.5C12.6,7.1 16.9,11.4 22.5,12C16.9,12.6 12.6,16.9 12,22.5C11.4,16.9 7.1,12.6 1.5,12C7.1,11.4 11.4,7.1 12,1.5Z"/>
+</vector>
+''';
+
 void patchSplash() {
   const res = 'android/app/src/main/res';
+  _write('$res/drawable/ic_stat_nova.xml', _statIcon);
+  // Build release buang resource yang cuma dipanggil lewat nama (kayak ikon
+  // notifikasi di atas) → tandain biar tetap disimpan.
+  _write('$res/raw/nova_keep.xml', '<?xml version="1.0" encoding="utf-8"?>\n'
+      '<resources xmlns:tools="http://schemas.android.com/tools" '
+      'tools:keep="@drawable/ic_stat_nova,@drawable/ic_launcher_fg"/>\n');
   _write('$res/drawable/nova_star.xml', _star);
   _write('$res/values/nova_colors.xml', _colors);
   _write('$res/drawable/launch_background.xml', _launchBg);

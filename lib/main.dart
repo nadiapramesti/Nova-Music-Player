@@ -10,6 +10,7 @@ import 'desktop/media_controls.dart';
 import 'platform.dart';
 import 'screens/shell.dart';
 import 'screens/splash_screen.dart';
+import 'services/notif_access.dart';
 import 'services/services.dart';
 import 'theme.dart';
 
@@ -28,11 +29,28 @@ Future<void> main() async {
     final session = await AudioSession.instance;
     await session.configure(const AudioSessionConfiguration.music());
 
-    await JustAudioBackground.init(
-      androidNotificationChannelId: 'com.nadia.nova.audio',
-      androidNotificationChannelName: 'Pemutar Nova',
-      androidNotificationOngoing: true,
-    );
+    // Notifikasi pemutar + media session Android. WAJIB sebelum AudioPlayer
+    // pertama dibuat (pemutar dibikin belakangan, di audio.initPlayback()).
+    // Dari sini lagu Nova kebaca panel notifikasi, kotak pemutar panel cepat,
+    // layar kunci, earbuds, & app lain (MediaSessionManager / NotificationListener).
+    try {
+      await JustAudioBackground.init(
+        androidNotificationChannelId: 'com.nadia.nova.audio',
+        androidNotificationChannelName: 'Pemutar Nova',
+        androidNotificationChannelDescription: 'Lagu yang lagi diputar + tombol kontrol',
+        // Ongoing (gak bisa digeser) cuma boleh bareng stop-foreground-pas-jeda;
+        // kalau gak, init bisa gagal diam-diam.
+        androidNotificationOngoing: true,
+        androidStopForegroundOnPause: true,
+        // Ikon status bar khusus (putih polos). Ikon launcher adaptive ditolak
+        // sebagian ROM buat notifikasi.
+        androidNotificationIcon: 'drawable/ic_stat_nova',
+        androidShowNotificationBadge: false,
+      );
+      debugPrint('[Nova] audio_service siap (notifikasi pemutar aktif)');
+    } catch (e, st) {
+      debugPrint('[Nova] audio_service GAGAL init → notifikasi pemutar gak bakal muncul: $e\n$st');
+    }
   }
   await equalizer.init();
   await stats.init();
@@ -61,6 +79,7 @@ class NovaApp extends StatelessWidget {
       builder: (context, _, __) => MaterialApp(
         title: 'Nova',
         debugShowCheckedModeBanner: false,
+        scaffoldMessengerKey: rootMessenger,
         theme: buildTheme(),
         home: const SplashGate(child: Shell()),
         // Laptop: bilah judul sendiri + pulau melayang.

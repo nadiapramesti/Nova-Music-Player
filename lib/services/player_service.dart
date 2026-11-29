@@ -11,6 +11,7 @@ import '../demo/demo.dart';
 import '../platform.dart';
 import '../demo/silent_source.dart';
 import '../models.dart';
+import 'notif_access.dart';
 import 'nova_shuffle.dart';
 import 'equalizer.dart';
 import 'resume.dart';
@@ -83,6 +84,10 @@ class PlayerService {
     _syncFadeTicker();
     // Laptop gak punya "giliran bunyi" kayak HP.
     if (!isDesktop) await _listenFocus();
+    // Pertama kali lagu bunyi: pastiin notifikasi pemutar boleh tampil.
+    if (isAndroid) {
+      unawaited(player.playingStream.firstWhere((p) => p).then((_) => NotifAccess.ensure()));
+    }
   }
 
   Timer? _duckTimer;
